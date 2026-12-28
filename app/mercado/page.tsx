@@ -4,12 +4,102 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import CollectorCard from "@/components/CollectorCard";
 import Link from "next/link";
+import {
+  Search,
+  X,
+  Tag,
+  Repeat,
+  Package,
+  Clock,
+  Gavel,
+  Crown,
+  BadgeCheck,
+  User,
+  SlidersHorizontal,
+} from "lucide-react";
+
+function MercadoSkeleton() {
+  return (
+    <main className="min-h-screen bg-canvas pb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 space-y-8">
+        <div className="max-w-xl mx-auto space-y-3 text-center">
+          <div className="h-10 w-64 mx-auto bg-surface-muted rounded-xl animate-pulse" />
+          <div className="h-4 w-80 mx-auto bg-surface-muted rounded-lg animate-pulse" />
+        </div>
+        <div className="h-36 bg-surface border border-line rounded-3xl animate-pulse" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-5">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <div
+              key={i}
+              className="bg-surface border border-line rounded-2xl overflow-hidden animate-pulse"
+            >
+              <div className="aspect-[4/3] bg-surface-muted" />
+              <div className="p-3.5 space-y-2.5">
+                <div className="h-2.5 w-16 bg-surface-muted rounded" />
+                <div className="h-4 w-3/4 bg-surface-muted rounded" />
+                <div className="pt-2 border-t border-line/60 flex justify-between">
+                  <div className="h-5 w-14 bg-surface-muted rounded" />
+                  <div className="h-5 w-12 bg-surface-muted rounded" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function BadgesMercado({ p }: { p: any }) {
+  return (
+    <>
+      {/* Lado izquierdo: Lote / Cambio (evita chocar con badge Custom) */}
+      <div className="absolute top-2.5 left-2.5 z-20 flex flex-col gap-1 items-start pointer-events-none">
+        {p.es_lote && !p.es_custom && (
+          <span className="inline-flex items-center gap-1 bg-hw-blue text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-sm uppercase tracking-wider">
+            <Package className="w-2.5 h-2.5" />
+            Lote
+          </span>
+        )}
+        {p.para_cambio && !p.es_custom && (
+          <span className="inline-flex items-center gap-1 bg-hw-blue-soft text-hw-blue border border-hw-blue/25 text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-sm uppercase tracking-wider">
+            <Repeat className="w-2.5 h-2.5" />
+            Cambio
+          </span>
+        )}
+      </div>
+
+      {/* Lado derecho: Venta / Preventa / Subasta */}
+      <div className="absolute top-2.5 right-2.5 z-20 flex flex-col gap-1 items-end pointer-events-none">
+        {p.es_subasta ? (
+          <span className="inline-flex items-center gap-1.5 bg-hw-flame text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-sm uppercase tracking-wider">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white" />
+            </span>
+            <Gavel className="w-2.5 h-2.5" />
+            Subasta
+          </span>
+        ) : p.es_preventa ? (
+          <span className="inline-flex items-center gap-1 bg-hw-track text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-sm uppercase tracking-wider">
+            <Clock className="w-2.5 h-2.5" />
+            Preventa
+          </span>
+        ) : p.para_venta ? (
+          <span className="inline-flex items-center gap-1 bg-ink text-white border border-gold/40 text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-sm uppercase tracking-wider">
+            <Tag className="w-2.5 h-2.5 text-gold" />
+            En Venta
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
+}
 
 export default function MarketplacePage() {
   const [piezas, setPiezas] = useState<any[]>([]);
   const [cargando, setCargando] = useState(true);
-  
-  // Filtros
+
   const [tabActiva, setTabActiva] = useState<"venta" | "cambio">("venta");
   const [busqueda, setBusqueda] = useState("");
   const [precioMin, setPrecioMin] = useState("");
@@ -20,160 +110,268 @@ export default function MarketplacePage() {
   }, []);
 
   const cargarMercado = async () => {
-    // ✨ ACTUALIZACIÓN: Traemos "carro_custom(*)" para leer los datos del sandbox
     const { data } = await supabase
-      .from('carro')
-      .select('*, marca(marca), presentacion(presentacion), usuario(nombre_usuario, link_img_perf, rol, es_fundador), carro_custom(*)')
-      .eq('estado_aprobacion', 'APROBADO')
-      .or('para_venta.eq.true,para_cambio.eq.true')
-      .order('id_carro', { ascending: false });
+      .from("carro")
+      .select(
+        "*, fabricante(fabricante), marca(marca), presentacion(presentacion), usuario(nombre_usuario, link_img_perf, rol, es_fundador), carro_custom(*)"
+      )
+      .eq("estado_aprobacion", "APROBADO")
+      .or("para_venta.eq.true,para_cambio.eq.true")
+      .order("id_carro", { ascending: false });
 
     if (data) setPiezas(data);
     setCargando(false);
   };
 
-  // Lógica de Filtrado Inteligente
   const piezasFiltradas = piezas.filter((p) => {
-    // 1. Filtro por Modalidad (Venta o Cambio)
     const coincideTab = tabActiva === "venta" ? p.para_venta : p.para_cambio;
-    
-    // ✨ Extracción inteligente para la búsqueda (Maestros vs Custom Sandbox)
+
     const datosCustom = p.carro_custom?.[0] || {};
-    const nombreMarca = (p.es_custom && datosCustom.marca) ? datosCustom.marca : p.marca?.marca;
-    const nombreRareza = (p.es_custom && datosCustom.rareza) ? datosCustom.rareza : p.rareza;
+    const fabRel = Array.isArray(p.fabricante) ? p.fabricante[0] : p.fabricante;
+    const nombreFabricante =
+      p.es_custom && datosCustom.fabricante
+        ? datosCustom.fabricante
+        : fabRel?.fabricante || "";
+    const nombreMarca =
+      p.es_custom && datosCustom.marca ? datosCustom.marca : p.marca?.marca;
+    const nombreRareza =
+      p.es_custom && datosCustom.rareza ? datosCustom.rareza : p.rareza;
 
-    // 2. Filtro por Búsqueda (Modelo o Marca)
-    const coincideBusqueda = 
-      (p.modelo || "").toLowerCase().includes(busqueda.toLowerCase()) || 
-      (nombreMarca || "").toLowerCase().includes(busqueda.toLowerCase()) ||
-      (nombreRareza || "").toLowerCase().includes(busqueda.toLowerCase());
+    const termino = busqueda.toLowerCase();
+    const coincideBusqueda =
+      (p.modelo || "").toLowerCase().includes(termino) ||
+      (nombreMarca || "").toLowerCase().includes(termino) ||
+      (nombreFabricante || "").toLowerCase().includes(termino) ||
+      (nombreRareza || "").toLowerCase().includes(termino);
 
-    // 3. Filtro por Precio (Solo aplica si estamos en Venta)
     const min = precioMin ? parseFloat(precioMin) : 0;
     const max = precioMax ? parseFloat(precioMax) : Infinity;
-    const coincidePrecio = tabActiva === "venta" ? (p.valor >= min && p.valor <= max) : true;
+    const coincidePrecio =
+      tabActiva === "venta" ? p.valor >= min && p.valor <= max : true;
 
     return coincideTab && coincideBusqueda && coincidePrecio;
   });
 
-  if (cargando) return <div className="flex min-h-screen items-center justify-center text-cyan-500 animate-pulse font-bold tracking-widest bg-[#050810]">CARGANDO MERCADO...</div>;
+  const hayFiltros = Boolean(busqueda || precioMin || precioMax);
+
+  const limpiarFiltros = () => {
+    setBusqueda("");
+    setPrecioMin("");
+    setPrecioMax("");
+  };
+
+  if (cargando) return <MercadoSkeleton />;
 
   return (
-    <main className="min-h-screen bg-[#050810] font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-20 relative overflow-hidden">
-      
-      {/* Luces de fondo */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-96 bg-cyan-600/10 rounded-full blur-[120px] pointer-events-none"></div>
-
-      <div className="max-w-7xl mx-auto px-4 pt-8 md:pt-12 relative z-10">
-        
-        <div className="text-center mb-10">
-          <h1 className="text-4xl md:text-6xl font-black text-white tracking-tight mb-4 uppercase">
-            El Gran <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600 drop-shadow-[0_0_15px_rgba(34,211,238,0.4)]">Tianguis</span>
+    <main className="min-h-screen bg-canvas pb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12">
+        {/* ENCABEZADO */}
+        <header className="text-center mb-8 md:mb-10">
+          <div className="h-[3px] w-16 mx-auto rounded-full hw-blister-strip mb-4" aria-hidden="true" />
+          <h1 className="font-display text-4xl sm:text-5xl md:text-6xl font-extrabold text-ink tracking-tight uppercase leading-none mb-3">
+            El Gran <span className="text-hw-blue">Tianguis</span>
           </h1>
-          <p className="text-slate-400 max-w-xl mx-auto font-medium">Explora el catálogo global. Encuentra esa pieza que te falta o negocia el intercambio perfecto con otros coleccionistas.</p>
-        </div>
+          <p className="text-ink-muted text-sm md:text-base max-w-xl mx-auto">
+            Explora el catálogo global. Encuentra esa pieza que te falta o negocia el intercambio ideal con otros coleccionistas.
+          </p>
+        </header>
 
-        {/* CONTROLES Y FILTROS */}
-        <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-4 md:p-6 mb-10 shadow-2xl flex flex-col gap-6">
-          
-          {/* Tabs Principales */}
-          <div className="flex bg-slate-900/50 p-1.5 rounded-xl border border-slate-800">
-            <button onClick={() => setTabActiva("venta")} className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-black text-sm transition-all ${tabActiva === "venta" ? "bg-amber-500 text-slate-900 shadow-md" : "text-slate-400 hover:text-amber-400"}`}>
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        {/* PANEL DE FILTROS */}
+        <section className="bg-surface border border-line rounded-3xl p-4 sm:p-5 mb-8 shadow-sm flex flex-col gap-4">
+          {/* Tabs */}
+          <div className="grid grid-cols-2 bg-canvas p-1.5 rounded-2xl border border-line gap-1.5">
+            <button
+              onClick={() => setTabActiva("venta")}
+              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm pressable ${
+                tabActiva === "venta"
+                  ? "bg-ink text-white shadow-sm"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              <Tag className={`w-4 h-4 ${tabActiva === "venta" ? "text-gold" : ""}`} />
               En Venta
             </button>
-            <button onClick={() => setTabActiva("cambio")} className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-black text-sm transition-all ${tabActiva === "cambio" ? "bg-emerald-500 text-slate-900 shadow-md" : "text-slate-400 hover:text-emerald-400"}`}>
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+            <button
+              onClick={() => setTabActiva("cambio")}
+              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm pressable ${
+                tabActiva === "cambio"
+                  ? "bg-hw-blue text-white shadow-sm"
+                  : "text-ink-muted hover:text-hw-blue"
+              }`}
+            >
+              <Repeat className="w-4 h-4" />
               Para Cambio
             </button>
           </div>
 
-          {/* Barra de Búsqueda y Precios */}
-          <div className="flex flex-col lg:flex-row gap-4">
+          {/* Buscador y rango de precios */}
+          <div className="flex flex-col lg:flex-row gap-3">
             <div className="relative flex-1">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"><svg className="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg></div>
-              <input type="text" placeholder="Buscar modelo, marca, variante..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className="w-full bg-slate-950 border border-slate-800 text-white rounded-xl pl-11 pr-4 py-3.5 focus:border-cyan-500 outline-none transition-colors placeholder:text-slate-600" />
+              <Search className="w-4 h-4 text-ink-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Buscar modelo, marca, fabricante o rareza..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                className="w-full bg-canvas border border-line-strong text-ink rounded-xl pl-11 pr-10 py-3 text-sm focus:bg-surface focus:border-gold focus:ring-4 focus:ring-gold-soft outline-none transition-all placeholder:text-ink-muted/70"
+              />
+              {busqueda && (
+                <button
+                  type="button"
+                  onClick={() => setBusqueda("")}
+                  aria-label="Borrar búsqueda"
+                  className="p-1 text-ink-muted hover:text-ink absolute right-3 top-1/2 -translate-y-1/2"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
-            
+
             {tabActiva === "venta" && (
-              <div className="flex gap-2 w-full lg:w-1/3 shrink-0">
-                <input type="number" placeholder="Min $" value={precioMin} onChange={(e) => setPrecioMin(e.target.value)} className="w-1/2 bg-slate-950 border border-slate-800 text-emerald-400 font-bold rounded-xl px-4 py-3.5 focus:border-emerald-500 outline-none placeholder:text-slate-600 placeholder:font-normal text-center" />
-                <div className="flex items-center text-slate-600">-</div>
-                <input type="number" placeholder="Max $" value={precioMax} onChange={(e) => setPrecioMax(e.target.value)} className="w-1/2 bg-slate-950 border border-slate-800 text-emerald-400 font-bold rounded-xl px-4 py-3.5 focus:border-emerald-500 outline-none placeholder:text-slate-600 placeholder:font-normal text-center" />
+              <div className="flex items-center gap-2 w-full lg:w-80 shrink-0">
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Mín $"
+                  value={precioMin}
+                  onChange={(e) => setPrecioMin(e.target.value)}
+                  className="w-1/2 bg-canvas border border-line-strong text-ink font-semibold rounded-xl px-3 py-3 text-sm focus:bg-surface focus:border-gold outline-none placeholder:text-ink-muted/70 placeholder:font-normal text-center tabular-nums"
+                />
+                <span className="text-ink-muted font-bold">–</span>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Máx $"
+                  value={precioMax}
+                  onChange={(e) => setPrecioMax(e.target.value)}
+                  className="w-1/2 bg-canvas border border-line-strong text-ink font-semibold rounded-xl px-3 py-3 text-sm focus:bg-surface focus:border-gold outline-none placeholder:text-ink-muted/70 placeholder:font-normal text-center tabular-nums"
+                />
               </div>
             )}
           </div>
-        </div>
+
+          {/* Barra de conteo */}
+          <div className="flex items-center justify-between text-xs text-ink-muted px-1">
+            <span className="flex items-center gap-1.5 font-medium">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-gold-deep" />
+              {piezasFiltradas.length}{" "}
+              {piezasFiltradas.length === 1 ? "pieza disponible" : "piezas disponibles"}
+            </span>
+            {hayFiltros && (
+              <button
+                onClick={limpiarFiltros}
+                className="font-bold text-hw-blue hover:underline"
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        </section>
 
         {/* RESULTADOS */}
         {piezasFiltradas.length === 0 ? (
-          <div className="text-center py-20 bg-[#0b1120] border border-slate-800 border-dashed rounded-3xl">
-            <svg className="w-16 h-16 text-slate-700 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-            <p className="text-slate-400 font-bold text-lg">No encontramos piezas que coincidan con tu búsqueda.</p>
-            <p className="text-slate-600 text-sm mt-1">Intenta con otros términos o ajusta los precios.</p>
+          <div className="text-center py-16 px-4 bg-surface border border-line border-dashed rounded-3xl">
+            <Search className="w-10 h-10 text-line-strong mx-auto mb-3" />
+            <p className="text-ink font-bold text-base">
+              No encontramos piezas con esos filtros.
+            </p>
+            <p className="text-ink-muted text-sm mt-1">
+              Intenta con otros términos o amplía el rango de precio.
+            </p>
+            {hayFiltros && (
+              <button
+                onClick={limpiarFiltros}
+                className="mt-4 bg-ink text-white text-xs font-bold px-5 py-2.5 rounded-xl pressable"
+              >
+                Restablecer filtros
+              </button>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-6 md:gap-x-5 md:gap-y-7">
             {piezasFiltradas.map((p) => {
-              
-              // ✨ Extracción inteligente de nombres (Maestros vs Custom Sandbox)
               const datosCustom = p.carro_custom?.[0] || {};
-              const nombreMarca = (p.es_custom && datosCustom.marca) ? datosCustom.marca : (p.marca?.marca || "Desconocida");
-              const nombrePres = (p.es_custom && datosCustom.presentacion) ? datosCustom.presentacion : p.presentacion?.presentacion;
-              const nombreRareza = (p.es_custom && datosCustom.rareza) ? datosCustom.rareza : (p.rareza || "Estándar");
+              const fabRel = Array.isArray(p.fabricante)
+                ? p.fabricante[0]
+                : p.fabricante;
+              const nombreFabricante =
+                p.es_custom && datosCustom.fabricante
+                  ? datosCustom.fabricante
+                  : fabRel?.fabricante || "";
+              const nombreMarca =
+                p.es_custom && datosCustom.marca
+                  ? datosCustom.marca
+                  : p.marca?.marca || "Desconocida";
+              const nombrePres =
+                p.es_custom && datosCustom.presentacion
+                  ? datosCustom.presentacion
+                  : p.presentacion?.presentacion;
+              const nombreRareza =
+                p.es_custom && datosCustom.rareza
+                  ? datosCustom.rareza
+                  : p.rareza || "Estándar";
+
+              const headerVendedor = (
+                <Link
+                  href={`/perfil/${p.usuario?.nombre_usuario}`}
+                  className="flex items-center gap-2 min-w-0 group/owner"
+                >
+                  <div
+                    className={`w-6 h-6 rounded-full overflow-hidden shrink-0 border bg-surface-muted ${
+                      p.usuario?.es_fundador
+                        ? "border-gold"
+                        : p.usuario?.rol === "VENDEDOR"
+                        ? "border-gold-border"
+                        : "border-line-strong"
+                    }`}
+                  >
+                    {p.usuario?.link_img_perf ? (
+                      <img
+                        src={p.usuario.link_img_perf}
+                        alt={p.usuario.nombre_usuario}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <User className="w-full h-full p-1 text-ink-muted" />
+                    )}
+                  </div>
+                  <span className="text-[11px] font-bold text-ink group-hover/owner:text-hw-blue transition-colors truncate flex items-center gap-1">
+                    <span className="truncate">
+                      @{p.usuario?.nombre_usuario || "Anónimo"}
+                    </span>
+                    {p.usuario?.rol === "VENDEDOR" && !p.usuario?.es_fundador && (
+                      <BadgeCheck className="w-3 h-3 text-hw-blue shrink-0" />
+                    )}
+                    {p.usuario?.es_fundador && (
+                      <Crown className="w-3 h-3 text-gold shrink-0" />
+                    )}
+                  </span>
+                </Link>
+              );
 
               return (
-                <div key={p.id_carro} className="flex flex-col h-full group hover:-translate-y-2 transition-transform duration-300">
-                  <Link href={`/pieza/${p.id_carro}`} className="relative flex-1 block">
-                    
-                    {/* 📦 LADO IZQUIERDO: Lote / Cambio */}
-                    <div className="absolute top-2 left-2 z-20 flex flex-col gap-1 items-start">
-                      {p.es_lote && !p.es_custom && <span className="bg-purple-600 text-white text-[10px] font-black px-2 py-1 rounded shadow-md uppercase">📦 Lote</span>}
-                      {p.para_cambio && !p.es_custom && <span className="bg-emerald-500 text-slate-900 text-[10px] font-black px-2 py-1 rounded shadow-md uppercase">Cambio</span>}
-                    </div>
-
-                    {/* ⏳ LADO DERECHO: Venta / Preventa / Subasta */}
-                    <div className="absolute top-2 right-2 z-20 flex flex-col gap-1 items-end">
-                      {p.para_venta && !p.es_preventa && !p.es_subasta && <span className="bg-amber-500 text-slate-900 text-[10px] font-black px-2 py-1 rounded shadow-md uppercase">En Venta</span>}
-                      {p.es_preventa && <span className="bg-indigo-600 text-white text-[10px] font-black px-2 py-1 rounded shadow-md uppercase animate-pulse shadow-indigo-500/50">⏳ Preventa</span>}
-                      {p.es_subasta && <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-1 rounded shadow-md uppercase animate-bounce shadow-rose-500/50">🔨 Subasta</span>}
-                    </div>
-                    
-                    <CollectorCard 
-                      modelo={p.modelo} 
-                      marca={nombreMarca} 
-                      rareza={nombreRareza} 
-                      presentacion={nombrePres}
-                      valor={p.valor} 
-                      valorCalculado={p.valor_calculado} 
-                      imagenUrl={p.imagen_url} 
-                      esCustom={p.es_custom} // ✨ Enviamos la bandera para prender la etiqueta amarilla
-                    />
-                    <div className="absolute inset-0 rounded-2xl ring-2 ring-transparent group-hover:ring-cyan-500/50 transition-all pointer-events-none z-10"></div>
-                  </Link>
-
-                  {/* Info del Vendedor (Debajo de la tarjeta) */}
-                  <Link href={`/perfil/${p.usuario?.nombre_usuario}`} className="mt-3 flex items-center gap-2 px-1 hover:opacity-80 transition-opacity">
-                    {/* 👑 SI ES FUNDADOR, Borde Dorado, de lo contrario normal */}
-                    <div className={`w-6 h-6 rounded-full overflow-hidden shrink-0 border ${p.usuario?.es_fundador ? 'border-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]' : (p.usuario?.rol === 'VENDEDOR' ? 'border-amber-500' : 'border-slate-700')} bg-slate-800`}>
-                      {p.usuario?.link_img_perf ? <img src={p.usuario.link_img_perf} className="w-full h-full object-cover"/> : <svg className="w-full h-full p-1 text-slate-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>}
-                    </div>
-                    <div className="truncate">
-                      <p className="text-[10px] text-slate-500 font-bold leading-none">Ofrecido por</p>
-                      <p className="text-xs text-slate-300 font-black truncate group-hover:text-cyan-400 transition-colors flex items-center gap-0.5">
-                        @{p.usuario?.nombre_usuario || 'Anónimo'} 
-                        {p.usuario?.rol === 'VENDEDOR' && !p.usuario?.es_fundador && <span className="text-amber-500 ml-0.5">✓</span>}
-                        {/* 👑 CORONA DE FUNDADOR AL LADO DEL NOMBRE */}
-                        {p.usuario?.es_fundador && <span className="text-amber-400 ml-0.5 text-xs drop-shadow-[0_0_2px_rgba(251,191,36,0.8)]">👑</span>}
-                      </p>
-                    </div>
-                  </Link>
+                <div key={p.id_carro} className="h-full">
+                  <CollectorCard
+                    modelo={p.modelo}
+                    marca={nombreMarca}
+                    fabricante={nombreFabricante}
+                    rareza={nombreRareza}
+                    presentacion={nombrePres}
+                    valor={p.valor}
+                    valorCalculado={p.valor_calculado}
+                    imagenUrl={p.imagen_url}
+                    esCustom={p.es_custom}
+                    href={`/pieza/${p.id_carro}`}
+                    header={headerVendedor}
+                    badges={<BadgesMercado p={p} />}
+                  />
                 </div>
               );
             })}
           </div>
         )}
-
       </div>
     </main>
   );

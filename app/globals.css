@@ -1,13 +1,87 @@
 @import "tailwindcss";
 
-html, body {
-  background-color: #050810;
-  color: #cbd5e1;
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@theme {
+  /* Base editorial (80%) */
+  --color-canvas: #F8F7F4;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F2EFE9;
+  --color-line: #E7E4DC;
+  --color-line-strong: #D6D1C4;
+  --color-ink: #141619;
+  --color-ink-muted: #5B6472;
+
+  /* Dorado coleccionista (15%) */
+  --color-gold: #C59B27;
+  --color-gold-deep: #85630D;
+  --color-gold-soft: #FBF6E8;
+  --color-gold-border: #E8D59E;
+
+  /* Acentos blíster Hot Wheels (5% - uso semántico puntual) */
+  --color-hw-blue: #0052A5;
+  --color-hw-blue-soft: #EDF4FC;
+  --color-hw-flame: #D62828;
+  --color-hw-flame-soft: #FDF0F0;
+  --color-hw-track: #F77F00;
+  --color-hw-track-soft: #FFF5E8;
+
+  /* Tipografías conectadas con next/font */
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
 }
 
-*, *:before, *:after {
-  box-sizing: inherit;
+/* Transiciones nativas entre rutas (estilo transition.dev sin peso JS) */
+@view-transition {
+  navigation: auto;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* Micro-acento de 2px inspirado en empaques Hot Wheels (uso muy sutil) */
+.hw-blister-strip {
+  background: linear-gradient(
+    90deg,
+    var(--color-hw-blue) 0%,
+    var(--color-gold) 52%,
+    var(--color-hw-track) 82%,
+    var(--color-hw-flame) 100%
+  );
+}
+
+/* Respuesta táctil suave (principio "Make Interface Feel Better") */
+.pressable {
+  transition:
+    transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.pressable:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .pressable,
+  .pressable:active {
+    transition: none;
+    transform: none;
+  }
 }
